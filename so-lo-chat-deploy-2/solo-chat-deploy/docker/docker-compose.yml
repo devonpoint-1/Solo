@@ -1,0 +1,53 @@
+version: '3.9'
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: solo-chat-app
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    volumes:
+      - solo_data:/app/data
+      - solo_uploads:/app/uploads
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - JWT_SECRET=${JWT_SECRET}
+      - DB_PATH=/app/data/solo_chat.db
+      - UPLOAD_DIR=/app/uploads
+      - BASE_URL=${BASE_URL:-http://localhost:3001}
+      - CLIENT_ORIGIN=${CLIENT_ORIGIN:-*}
+    networks:
+      - solo_net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3001/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  nginx:
+    image: nginx:alpine
+    container_name: solo-chat-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - solo_uploads:/var/www/uploads:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      - app
+    networks:
+      - solo_net
+
+volumes:
+  solo_data:
+  solo_uploads:
+
+networks:
+  solo_net:
+    driver: bridge
